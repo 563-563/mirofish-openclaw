@@ -17,8 +17,8 @@ Neo4j and the MiroFish app run in Docker. Containers reach Ollama via `host.dock
 ## Install
 
 ```bash
-# 1. Pull models into native Ollama (~9GB for 14b, ~300MB for embeddings)
-ollama pull qwen2.5:14b
+# 1. Pull models into native Ollama (~17GB for 27b, ~300MB for embeddings)
+ollama pull qwen3.5:27b
 ollama pull nomic-embed-text
 
 # 2. Make sure Ollama is serving
@@ -42,14 +42,14 @@ After containers are healthy:
 |-------------|-----------|
 | Neo4j heap (Docker) | 1 GB |
 | Neo4j page cache (Docker) | 512 MB |
-| Ollama + Qwen 14b (native) | ~12 GB |
+| Ollama + Qwen 3.5 27b (native) | ~20 GB |
 | MiroFish app (Docker) | ~500 MB |
 | macOS + Docker overhead | ~4 GB |
-| **Headroom** | **~6 GB** |
+| **Headroom** | **~2 GB** |
 
-If memory gets tight, drop to `qwen2.5:7b` (~5GB) by editing `.env`:
+27b is tight but workable on 24GB. If you get memory pressure, drop to 9b:
 ```
-LLM_MODEL_NAME=qwen2.5:7b
+LLM_MODEL_NAME=qwen3.5:9b
 ```
 
 ## Usage: OpenClaw Feedback Loop
@@ -75,11 +75,11 @@ docker compose up -d
 docker compose down -v
 ```
 
-## Upgrading Models
+## Switching Models
 
 ```bash
-# Try 32b (uses ~20GB, leaves little headroom)
-ollama pull qwen2.5:32b
-# Edit .env: LLM_MODEL_NAME=qwen2.5:32b
+# Lighter model if 27b is too heavy
+ollama pull qwen3.5:9b
+# Edit .env: LLM_MODEL_NAME=qwen3.5:9b
 docker compose restart mirofish
 ```
