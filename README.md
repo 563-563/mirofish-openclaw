@@ -2,204 +2,119 @@
 
 <img src="./static/image/mirofish-offline-banner.png" alt="MiroFish Offline" width="100%"/>
 
-# MiroFish-Offline
+# MiroFish-Offline — OpenClaw Fork
 
-**Fully local fork of [MiroFish](https://github.com/666ghj/MiroFish) — no cloud APIs required. English UI.**
+**Fully local multi-agent simulation engine. No cloud APIs. English throughout.**
 
-*A multi-agent swarm intelligence engine that simulates public opinion, market sentiment, and social dynamics. Entirely on your hardware.*
+*Feed it a document — research brief, press release, policy draft — and hundreds of AI personas simulate the public reaction. Posts, arguments, sentiment shifts, hour by hour.*
 
-[![GitHub Stars](https://img.shields.io/github/stars/nikmcfly/MiroFish-Offline?style=flat-square&color=DAA520)](https://github.com/nikmcfly/MiroFish-Offline/stargazers)
-[![GitHub Forks](https://img.shields.io/github/forks/nikmcfly/MiroFish-Offline?style=flat-square)](https://github.com/nikmcfly/MiroFish-Offline/network)
-[![Docker](https://img.shields.io/badge/Docker-Build-2496ED?style=flat-square&logo=docker&logoColor=white)](https://hub.docker.com/)
 [![License: AGPL-3.0](https://img.shields.io/badge/License-AGPL--3.0-blue?style=flat-square)](./LICENSE)
 
 </div>
 
-## What is this?
+## What This Fork Does
 
-MiroFish is a multi-agent simulation engine: upload any document (press release, policy draft, financial report), and it generates hundreds of AI agents with unique personalities that simulate the public reaction on social media. Posts, arguments, opinion shifts — hour by hour.
+This is a deployment-tested fork of [MiroFish-Offline](https://github.com/nikmcfly/MiroFish-Offline) (itself a fork of the original [MiroFish](https://github.com/666ghj/MiroFish)). It applies bug fixes and configuration changes discovered during real deployment on Apple Silicon hardware.
 
-The [original MiroFish](https://github.com/666ghj/MiroFish) was built for the Chinese market (Chinese UI, Zep Cloud for knowledge graphs, DashScope API). This fork makes it **fully local and fully English**:
+### Changes from upstream
 
-| Original MiroFish | MiroFish-Offline |
-|---|---|
-| Chinese UI | **English UI** (1,000+ strings translated) |
-| Zep Cloud (graph memory) | **Neo4j Community Edition 5.15** |
-| DashScope / OpenAI API (LLM) | **Ollama** (qwen2.5, llama3, etc.) |
-| Zep Cloud embeddings | **nomic-embed-text** via Ollama |
-| Cloud API keys required | **Zero cloud dependencies** |
+| Area | What changed | Why |
+|---|---|---|
+| **Ollama compatibility** | Disabled `response_format: json_object` for Ollama backends | Causes hangs and 500 errors on Ollama's OpenAI-compatible API |
+| **Report generation** | Added `GraphToolsService` dependency injection to `ReportAgent` | Missing DI caused report generation to crash with `ValueError` |
+| **Flask threading** | Wrapped background report thread in `app.app_context()` | Thread had no Flask context, causing `Working outside of application context` |
+| **Frontend API routing** | Set axios `baseURL` to `''` (relative URLs) | Hardcoded `localhost:5001` broke access from remote browsers on LAN |
+| **Interview timeout** | Increased from 180s to 600s | Local LLMs need more time than cloud APIs for multi-agent interviews |
+| **English output** | Translated all LLM prompts and UI strings from Chinese to English | Upstream defaults to Chinese; see patch notes for full list |
+| **Model config** | Default model changed to `qwen3:8b` | Tested stable on Ollama + Apple M4; `qwen3.5` models caused inference hangs on Ollama 0.18.x |
+| **Docker config** | Added `host.docker.internal` bridge + Neo4j memory tuning | Containers need to reach native Ollama; Neo4j capped to leave memory for inference |
+| **Context window** | Added `OLLAMA_NUM_CTX=16384` env var | Ollama default (2048) truncates long prompts silently |
+
+Full patch-by-patch details are in [PATCH_NOTES.md](./PATCH_NOTES.md).
 
 ## Workflow
 
-1. **Graph Build** — Extracts entities (people, companies, events) and relationships from your document. Builds a knowledge graph with individual and group memory via Neo4j.
-2. **Env Setup** — Generates hundreds of agent personas, each with unique personality, opinion bias, reaction speed, influence level, and memory of past events.
-3. **Simulation** — Agents interact on simulated social platforms: posting, replying, arguing, shifting opinions. The system tracks sentiment evolution, topic propagation, and influence dynamics in real time.
-4. **Report** — A ReportAgent analyzes the post-simulation environment, interviews a focus group of agents, searches the knowledge graph for evidence, and generates a structured analysis.
-5. **Interaction** — Chat with any agent from the simulated world. Ask them why they posted what they posted. Full memory and personality persists.
-
-## Screenshot
-
-<div align="center">
-<img src="./static/image/mirofish-offline-screenshot.jpg" alt="MiroFish Offline — English UI" width="100%"/>
-</div>
+1. **Graph Build** — Upload a document. Entities and relationships are extracted into a Neo4j knowledge graph.
+2. **Env Setup** — AI generates hundreds of agent personas, each with unique personality, opinion bias, and influence level.
+3. **Simulation** — Agents interact on a simulated social platform: posting, replying, arguing, shifting opinions.
+4. **Report** — A ReportAgent interviews focus-group agents, searches the knowledge graph, and generates a structured analysis.
+5. **Interaction** — Chat with any agent from the simulation. Full memory and personality persists.
 
 ## Quick Start
 
-### Prerequisites
-
-- Docker & Docker Compose (recommended), **or**
-- Python 3.11+, Node.js 18+, Neo4j 5.15+, Ollama
-
-### Option A: Docker (easiest)
+**Prerequisites:** Docker Desktop + Ollama installed natively on macOS.
 
 ```bash
-git clone https://github.com/nikmcfly/MiroFish-Offline.git
-cd MiroFish-Offline
+# 1. Clone
+git clone https://github.com/563-563/mirofish-openclaw.git
+cd mirofish-openclaw
+
+# 2. Pull models
+ollama pull qwen3:8b
+ollama pull nomic-embed-text
+
+# 3. Configure Ollama for Docker access
+export OLLAMA_HOST=0.0.0.0:11434
+# (Add to ~/.zshrc to persist across reboots)
+
+# 4. Copy env and start
 cp .env.example .env
-
-# Start all services (Neo4j, Ollama, MiroFish)
 docker compose up -d
-
-# Pull the required models into Ollama
-docker exec mirofish-ollama ollama pull qwen2.5:32b
-docker exec mirofish-ollama ollama pull nomic-embed-text
 ```
 
 Open `http://localhost:3000` — that's it.
 
-### Option B: Manual
+**From another machine on the same network:** open `http://<host-ip>:3000` instead.
 
-**1. Start Neo4j**
-
-```bash
-docker run -d --name neo4j \
-  -p 7474:7474 -p 7687:7687 \
-  -e NEO4J_AUTH=neo4j/mirofish \
-  neo4j:5.15-community
-```
-
-**2. Start Ollama & pull models**
-
-```bash
-ollama serve &
-ollama pull qwen2.5:32b      # LLM (or qwen2.5:14b for less VRAM)
-ollama pull nomic-embed-text  # Embeddings (768d)
-```
-
-**3. Configure & run backend**
-
-```bash
-cp .env.example .env
-# Edit .env if your Neo4j/Ollama are on non-default ports
-
-cd backend
-pip install -r requirements.txt
-python run.py
-```
-
-**4. Run frontend**
-
-```bash
-cd frontend
-npm install
-npm run dev
-```
-
-Open `http://localhost:3000`.
+For detailed step-by-step instructions (including Mac Mini M4 specifics), see [SETUP-M4.md](./SETUP-M4.md).
 
 ## Configuration
 
 All settings are in `.env` (copy from `.env.example`):
 
 ```bash
-# LLM — points to local Ollama (OpenAI-compatible API)
 LLM_API_KEY=ollama
-LLM_BASE_URL=http://localhost:11434/v1
-LLM_MODEL_NAME=qwen2.5:32b
+LLM_BASE_URL=http://host.docker.internal:11434/v1
+LLM_MODEL_NAME=qwen3:8b
 
-# Neo4j
-NEO4J_URI=bolt://localhost:7687
+NEO4J_URI=bolt://neo4j:7687
 NEO4J_USER=neo4j
 NEO4J_PASSWORD=mirofish
 
-# Embeddings
 EMBEDDING_MODEL=nomic-embed-text
-EMBEDDING_BASE_URL=http://localhost:11434
+EMBEDDING_BASE_URL=http://host.docker.internal:11434
+
+OLLAMA_NUM_CTX=16384
 ```
 
-Works with any OpenAI-compatible API — swap Ollama for Claude, GPT, or any other provider by changing `LLM_BASE_URL` and `LLM_API_KEY`.
+Works with any OpenAI-compatible API — swap Ollama for any other provider by changing `LLM_BASE_URL` and `LLM_API_KEY`.
 
-## Architecture
+## Hardware
 
-This fork introduces a clean abstraction layer between the application and the graph database:
+Tested on Mac Mini M4 (24GB unified memory, 512GB SSD).
 
-```
-┌─────────────────────────────────────────┐
-│              Flask API                   │
-│  graph.py  simulation.py  report.py     │
-└──────────────┬──────────────────────────┘
-               │ app.extensions['neo4j_storage']
-┌──────────────▼──────────────────────────┐
-│           Service Layer                  │
-│  EntityReader  GraphToolsService         │
-│  GraphMemoryUpdater  ReportAgent         │
-└──────────────┬──────────────────────────┘
-               │ storage: GraphStorage
-┌──────────────▼──────────────────────────┐
-│         GraphStorage (abstract)          │
-│              │                            │
-│    ┌─────────▼─────────┐                │
-│    │   Neo4jStorage     │                │
-│    │  ┌───────────────┐ │                │
-│    │  │ EmbeddingService│ ← Ollama       │
-│    │  │ NERExtractor   │ ← Ollama LLM   │
-│    │  │ SearchService  │ ← Hybrid search │
-│    │  └───────────────┘ │                │
-│    └───────────────────┘                │
-└─────────────────────────────────────────┘
-               │
-        ┌──────▼──────┐
-        │  Neo4j CE   │
-        │  5.15       │
-        └─────────────┘
-```
-
-**Key design decisions:**
-
-- `GraphStorage` is an abstract interface — swap Neo4j for any other graph DB by implementing one class
-- Dependency injection via Flask `app.extensions` — no global singletons
-- Hybrid search: 0.7 × vector similarity + 0.3 × BM25 keyword search
-- Synchronous NER/RE extraction via local LLM (replaces Zep's async episodes)
-- All original dataclasses and LLM tools (InsightForge, Panorama, Agent Interviews) preserved
-
-## Hardware Requirements
-
-| Component | Minimum | Recommended |
+| Component | Minimum | Tested |
 |---|---|---|
-| RAM | 16 GB | 32 GB |
-| VRAM (GPU) | 10 GB (14b model) | 24 GB (32b model) |
-| Disk | 20 GB | 50 GB |
-| CPU | 4 cores | 8+ cores |
+| RAM | 16 GB | 24 GB (unified) |
+| Disk | 20 GB | 512 GB SSD |
+| GPU | Apple Silicon or 10 GB VRAM | M4 (Metal) |
 
-CPU-only mode works but is significantly slower for LLM inference. For lighter setups, use `qwen2.5:14b` or `qwen2.5:7b`.
+`qwen3:8b` uses ~5.2GB for inference. Neo4j is capped at ~1.7GB. Leaves headroom for the OS and the simulation app.
 
-## Use Cases
+For machines with more memory, `qwen3:14b` or `qwen3:30b` will produce better results.
 
-- **PR crisis testing** — simulate the public reaction to a press release before publishing
-- **Trading signal generation** — feed financial news and observe simulated market sentiment
-- **Policy impact analysis** — test draft regulations against simulated public response
-- **Creative experiments** — someone fed it a classical Chinese novel with a lost ending; the agents wrote a narratively consistent conclusion
+## Known Issues
+
+- **Graph memory updater DI:** `SimulationRunner` has the same missing-storage issue as the report generator. Simulation still completes; only in-simulation graph memory updates are affected.
+- **Neo4j stale PID on crash:** If the host shuts down unexpectedly, Neo4j may fail to start. Fix: `docker compose down -v && docker compose up -d` (wipes simulation data).
+- **Some Chinese log strings remain:** Cosmetic only — backend log messages and docstrings. Does not affect output.
 
 ## License
 
-AGPL-3.0 — same as the original MiroFish project. See [LICENSE](./LICENSE).
+AGPL-3.0 — same as the original MiroFish. See [LICENSE](./LICENSE).
 
-## Credits & Attribution
+## Credits
 
-This is a modified fork of [MiroFish](https://github.com/666ghj/MiroFish) by [666ghj](https://github.com/666ghj), originally supported by [Shanda Group](https://www.shanda.com/). The simulation engine is powered by [OASIS](https://github.com/camel-ai/oasis) from the CAMEL-AI team.
-
-**Modifications in this fork:**
-- Backend migrated from Zep Cloud to local Neo4j CE 5.15 + Ollama
-- Entire frontend translated from Chinese to English (20 files, 1,000+ strings)
-- All Zep references replaced with Neo4j across the UI
-- Rebranded to MiroFish Offline
+- [MiroFish](https://github.com/666ghj/MiroFish) by [666ghj](https://github.com/666ghj), supported by [Shanda Group](https://www.shanda.com/)
+- [MiroFish-Offline](https://github.com/nikmcfly/MiroFish-Offline) by [nikmcfly](https://github.com/nikmcfly) — local Neo4j + English translation
+- Simulation engine: [OASIS](https://github.com/camel-ai/oasis) by CAMEL-AI

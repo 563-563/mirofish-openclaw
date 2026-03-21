@@ -130,11 +130,18 @@ def generate_report():
                     message="初始化Report Agent..."
                 )
                 
-                # 创建Report Agent
+                # Create Report Agent with GraphToolsService DI
+                from ..services.graph_tools import GraphToolsService
+                from flask import current_app
+                storage = current_app.extensions.get('neo4j_storage')
+                if not storage:
+                    raise ValueError('GraphStorage not initialized')
+                graph_tools = GraphToolsService(storage=storage)
                 agent = ReportAgent(
                     graph_id=graph_id,
                     simulation_id=simulation_id,
-                    simulation_requirement=simulation_requirement
+                    simulation_requirement=simulation_requirement,
+                    graph_tools=graph_tools
                 )
                 
                 # 进度回调
@@ -170,8 +177,13 @@ def generate_report():
                 logger.error(f"报告生成失败: {str(e)}")
                 task_manager.fail_task(task_id, str(e))
         
-        # 启动后台线程
-        thread = threading.Thread(target=run_generate, daemon=True)
+        # Launch background thread with Flask app context
+        from flask import current_app
+        app = current_app._get_current_object()
+        def run_generate_with_context():
+            with app.app_context():
+                run_generate()
+        thread = threading.Thread(target=run_generate_with_context, daemon=True)
         thread.start()
         
         return jsonify({
@@ -536,11 +548,18 @@ def chat_with_report_agent():
         
         simulation_requirement = project.simulation_requirement or ""
         
-        # 创建Agent并进行对话
+        # Create Agent with GraphToolsService DI
+        from ..services.graph_tools import GraphToolsService
+        from flask import current_app
+        storage = current_app.extensions.get('neo4j_storage')
+        if not storage:
+            raise ValueError('GraphStorage not initialized')
+        graph_tools = GraphToolsService(storage=storage)
         agent = ReportAgent(
             graph_id=graph_id,
             simulation_id=simulation_id,
-            simulation_requirement=simulation_requirement
+            simulation_requirement=simulation_requirement,
+            graph_tools=graph_tools
         )
         
         result = agent.chat(message=message, chat_history=chat_history)

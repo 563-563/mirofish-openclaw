@@ -71,7 +71,9 @@ class LLMClient:
         }
 
         if response_format:
-            kwargs["response_format"] = response_format
+            # Ollama doesn't support response_format: {"type": "json_object"} — hangs/500s
+            if not self._is_ollama():
+                kwargs["response_format"] = response_format
 
         # For Ollama: pass num_ctx via extra_body to prevent prompt truncation
         if self._is_ollama() and self._num_ctx:

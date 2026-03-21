@@ -8,54 +8,70 @@ Two machines involved:
 
 ## Part 1: Mac Mini Setup
 
-### Step 1 — Install Ollama
+### Step 1 — Install prerequisites
 
 ```bash
+# Ollama (if not already installed)
 brew install ollama
-```
 
-If Ollama is already installed, skip this.
+# Docker Desktop — download from https://www.docker.com/products/docker-desktop/
+# Choose the Apple Silicon version. Install and launch it.
+```
 
 ### Step 2 — Pull models
 
 ```bash
-ollama pull qwen3.5:27b
-ollama pull nomic-embed-text
+ollama pull qwen3:8b           # Primary LLM (~5.2GB)
+ollama pull nomic-embed-text   # Embeddings (~274MB)
 ```
 
-This downloads ~17GB. Let it finish.
+> **Note:** `qwen3.5` models were tested but caused inference hangs on Ollama 0.18.x with Apple M4. `qwen3:8b` is stable and recommended.
 
-### Step 3 — Make sure Ollama is running
+### Step 3 — Configure Ollama for Docker access
+
+By default Ollama listens on `127.0.0.1` only — Docker containers can't reach it. Fix:
 
 ```bash
+# Add to ~/.zshrc so it persists across reboots
+echo 'export OLLAMA_HOST=0.0.0.0:11434' >> ~/.zshrc
+echo 'export OLLAMA_FLASH_ATTENTION=true' >> ~/.zshrc
+source ~/.zshrc
+```
+
+Then restart Ollama:
+
+```bash
+# If running as brew service:
+brew services restart ollama
+
+# Or manually:
 ollama serve
 ```
 
-If you get "already running", that's fine — it auto-starts on macOS.
-
-### Step 4 — Install Docker Desktop
-
-Download from https://www.docker.com/products/docker-desktop/ (Apple Silicon).
-Install and launch it.
-
-### Step 5 — Clone and start
+### Step 4 — Clone and start
 
 ```bash
 git clone https://github.com/563-563/mirofish-openclaw.git
 cd mirofish-openclaw
+cp .env.example .env
 docker compose up -d
 ```
 
 Wait ~2 minutes for Neo4j health check to pass.
 
-### Step 6 — Verify
+### Step 5 — Verify
 
-Open a browser on the Mac Mini and go to:
+```bash
+# Check containers are running
+docker ps
+# Should show: mirofish-offline and mirofish-neo4j
+```
 
-- http://localhost:3000 — you should see the MiroFish UI
+Open a browser on the Mac Mini:
+- http://localhost:3000 — MiroFish UI
 - http://localhost:7474 — Neo4j browser (neo4j / mirofish)
 
-### Step 7 — Find your Mac Mini's IP
+### Step 6 — Find your Mac Mini's IP
 
 ```bash
 ipconfig getifaddr en0
@@ -75,24 +91,22 @@ Open Chrome/Edge and go to:
 http://<mac-mini-ip>:3000
 ```
 
-e.g. `http://192.168.1.50:3000`
-
-That's it. No software to install on the Windows machine. MiroFish runs entirely on the Mac Mini — you just use the web UI from here.
+That's it. No software to install on the Windows machine.
 
 ### Step 2 — Run a feedback session
 
-1. After a research cycle, grab the output you want to test:
+1. Grab the output you want to test:
    - Vault synthesis: `workspace-research/agents/vault/outputs/`
    - Atlas brief: `workspace-research/agents/atlas/outputs/`
    - Or any draft `.md` / `.pdf` / `.txt` file
 
-2. In the MiroFish UI (`http://<mac-mini-ip>:3000`):
-   - Click to upload your file
+2. In the MiroFish UI:
+   - Upload your file
    - Enter a simulation requirement, e.g.:
      > Simulate how institutional PMs, retail traders, macro analysts, and risk managers would react to this research. Focus on pushback, blind spots, and counterarguments.
    - Run through: **Graph Build** → **Env Setup** → **Simulation** → **Report**
 
-3. Read the report. Interview individual agents if you want to drill into specific reactions.
+3. Read the report. Interview individual agents to drill into specific reactions.
 
 ---
 
@@ -116,15 +130,22 @@ docker compose up -d
 **MiroFish UI won't load from Windows:**
 - Check Mac Mini IP hasn't changed (`ipconfig getifaddr en0`)
 - Make sure both machines are on the same network
-- Check Docker is running: `docker ps` should show `mirofish-offline` and `mirofish-neo4j`
+- Check Docker is running: `docker ps`
 
-**Ollama not responding:**
-- `ollama list` — should show qwen3.5:27b and nomic-embed-text
-- `ollama serve` — restart if needed
+**Ollama not responding from Docker:**
+- Verify Ollama is bound to all interfaces: `curl http://0.0.0.0:11434/api/tags`
+- If it only responds on `localhost`, check `OLLAMA_HOST=0.0.0.0:11434` is set and Ollama was restarted
+
+**Model list:**
+- `ollama list` — should show `qwen3:8b` and `nomic-embed-text`
 
 **Out of memory / slow:**
-- Edit `mirofish-openclaw/.env`, change `LLM_MODEL_NAME=qwen3.5:27b` to `qwen3.5:9b`
+- Edit `.env`, change `LLM_MODEL_NAME=qwen3:8b` to `qwen3:4b`
 - Then: `docker compose restart mirofish`
+
+**Report generation fails (500 error):**
+- This was a known upstream bug (missing dependency injection). Already fixed in this fork.
+- Check `docker logs mirofish-offline` for specifics.
 
 **Full reset (wipes all simulation data):**
 ```bash
