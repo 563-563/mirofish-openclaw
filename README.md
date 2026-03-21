@@ -62,11 +62,11 @@ cp .env.example .env
 docker compose up -d
 ```
 
-Open `http://localhost:3000` — that's it.
+Open `http://localhost:3000` — that's it. Everything runs on this one machine.
 
-**From another machine on the same network:** open `http://<host-ip>:3000` instead.
+**Optional remote access:** You can also open `http://<mac-ip>:3000` from any other device on the same network to upload files and view reports — no software needed on the remote device, all inference stays on the Mac.
 
-For detailed step-by-step instructions (including Mac Mini M4 specifics), see [SETUP-M4.md](./SETUP-M4.md).
+For detailed step-by-step instructions, see [SETUP-M4.md](./SETUP-M4.md).
 
 ## Configuration
 

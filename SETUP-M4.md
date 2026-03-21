@@ -1,12 +1,12 @@
 # MiroFish-Offline — Setup Guide
 
-Two machines involved:
-- **Mac Mini M4** (24GB) — runs MiroFish + Ollama
-- **Main machine** (Windows) — runs OpenClaw, accesses MiroFish via browser
+Everything runs on **one machine** (Mac with Apple Silicon + Ollama). You can use MiroFish entirely from that machine's browser at `localhost:3000`.
+
+**Optionally**, you can also access the UI from any other device on the same network — a laptop, a phone, another desktop — just by opening `http://<mac-ip>:3000` in a browser. No software needed on the remote device. This is useful if you want to upload files or review reports from a different workstation while the Mac handles all the inference.
 
 ---
 
-## Part 1: Mac Mini Setup
+## Mac Setup
 
 ### Step 1 — Install prerequisites
 
@@ -71,29 +71,19 @@ Open a browser on the Mac Mini:
 - http://localhost:3000 — MiroFish UI
 - http://localhost:7474 — Neo4j browser (neo4j / mirofish)
 
-### Step 6 — Find your Mac Mini's IP
+### Step 6 — (Optional) Find your Mac's IP for remote access
+
+If you want to access MiroFish from another device on the same network:
 
 ```bash
 ipconfig getifaddr en0
 ```
 
-Write down the IP (e.g. `192.168.1.50`). You need this for the main machine.
+Then open `http://<that-ip>:3000` from any browser on any device. No software to install on the remote machine — all inference runs on the Mac.
 
 ---
 
-## Part 2: Main Machine (Windows / OpenClaw)
-
-### Step 1 — Access MiroFish from your browser
-
-Open Chrome/Edge and go to:
-
-```
-http://<mac-mini-ip>:3000
-```
-
-That's it. No software to install on the Windows machine.
-
-### Step 2 — Run a feedback session
+## Running a feedback session
 
 1. Grab the output you want to test:
    - Vault synthesis: `workspace-research/agents/vault/outputs/`
